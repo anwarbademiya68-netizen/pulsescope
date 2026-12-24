@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07080d"><title>PulseScope</title>
+<style>
+:root{color-scheme:dark;--card:#11141f;--line:#222738;--mute:#8b93a9;--up:#2ee6a6;--down:#ff6b81;--warn:#ffc857;--accent:#7c6cff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 400px at 80% -80px,#2a1f6b66,transparent),#07080d;background-attachment:fixed;color:#eef1fa;font:15px/1.45 system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:0 14px 30px}
+header{position:sticky;top:0;z-index:2;background:#07080de8;backdrop-filter:blur(12px);padding:14px 0 10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+h1{margin:0;font-size:24px;letter-spacing:-.5px;background:linear-gradient(90deg,#fff,#a99dff);-webkit-background-clip:text;color:transparent}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:1.4px;color:var(--mute);margin:28px 0 10px}
+#status{font-size:12px;color:var(--mute);margin:2px 0 12px}
+button,input{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 14px}
+#scan{background:linear-gradient(135deg,var(--accent),#4f8cff);border:0;font-weight:700;border-radius:99px}
+#q{width:100%}.tabs{display:flex;gap:6px;margin-top:8px}.tabs button{flex:1;color:var(--mute);border-radius:99px;padding:8px}
+.tabs button.on{background:#eef1fa;color:#07080d;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+article,.tile{background:linear-gradient(160deg,#161a29,#0e111b);border:1px solid var(--line);border-radius:18px;padding:14px;overflow-wrap:anywhere}
+.sym{font-size:19px;font-weight:800}.sub{color:var(--mute);font-size:12px}
+.ring{flex:none;width:50px;height:50px;border-radius:50%;display:grid;place-items:center}
+.ring span{width:40px;height:40px;border-radius:50%;background:#131725;display:grid;place-items:center;font-weight:800;font-size:14px}
+.price{font-size:23px;font-weight:700;margin:10px 0 8px}.price small{font-size:13px;margin-left:8px}
+.up{color:var(--up)}.down{color:var(--down)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{font-size:12px;padding:4px 9px;border-radius:99px;background:#ffffff0d}
+.chip.warn{background:#ffc8571c;color:var(--warn)}.chip.tag{background:#7c6cff30;color:#c5bdff;text-transform:capitalize}
+.bar{height:5px;border-radius:9px;background:linear-gradient(90deg,var(--down),var(--warn),var(--up));margin:16px 0 6px;position:relative}
+.bar i{position:absolute;top:-4px;width:13px;height:13px;margin-left:-6px;border-radius:50%;background:#fff;box-shadow:0 0 10px #fff}
+.big{font-size:22px;font-weight:800}.empty{color:var(--mute)}footer{color:var(--mute);font-size:12px;margin-top:24px}
+</style></head><body><main>
+<header><div class="row"><h1>⚡ PulseScope</h1><button id="scan">Scan now</button></div>
+<div id="status">Loading…</div><input id="q" type="search" placeholder="🔍 Search coin">
+<div class="tabs"><button class="on" data-m="">All</button><button data-m="early">Early</button><button data-m="momentum">Momentum</button></div></header>
+<div id="list" class="grid"></div>
+<h2>Paper trading · simulated ₹10,000</h2><div id="paper" class="grid"></div>
+<h2>Do the signals work?</h2><div id="stats" class="grid"></div>
+<h2>New tokens · very high risk</h2><div id="new" class="grid"></div>
+<footer>Research only, not investment advice. “Trending” means CoinGecko search popularity. The backtest covers today’s high-volume coins only, so it flatters results.</footer>
+</main><script>
+const $=id=>document.getElementById(id);let data={},mode='';
+const el=(tag,cls='',...kids)=>{const e=document.createElement(tag);if(cls)e.className=cls;e.append(...kids);return e};
+const sign=n=>(n>0?'+':'')+n+'%',tone=n=>n<0?'down':'up',money=n=>'$'+Number(n).toLocaleString('en-US',{maximumSignificantDigits:6});
+function card(p){
+ const ring=el('div','ring',el('span','',String(Math.round(p.score))));
+ ring.style.background=`conic-gradient(var(--accent) ${p.score}%,var(--line) 0)`;
+ const dot=el('i'),span=p.resistance-p.support;
+ dot.style.left=Math.max(0,Math.min(100,span?(p.price-p.support)/span*100:50))+'%';
+ return el('article','',
+  el('div','row',el('div','',el('div','sym',p.symbol),el('div','sub',p.name)),ring),
+  el('div','price',money(p.price),el('small',tone(p.move),sign(p.move)+' · 2h')),
+  el('div','chips',el('span','chip tag',p.mode),...(p.trending?[el('span','chip tag','🔥 trending')]:[]),
+   el('span','chip',`Vol ${p.ratio}×`),el('span','chip',`RSI ${p.rsi}`),el('span','chip '+(p.macd==='bullish'?'up':'down'),'MACD '+p.macd),
+   ...p.risk.map(r=>el('span','chip warn','⚠ '+r))),
+  el('div','sub',`${p.band||''} · data coverage ${p.coverage||0}% · contract security ${p.security||'UNKNOWN'}`),
+  el('details','sub',el('summary','','Why this score'),...(p.reasons||[]).map(r=>el('div','',`${r[0]}: ${r[1]===null?'no data':r[1]+' / '+r[2]}`)),
+   el('div','',p.stop?`Invalid below ${money(p.stop)} · target ${money(p.target)}`:'')),
+  el('div','bar',dot),el('div','row sub',el('span','',money(p.support)),el('span','','7-day range'),el('span','',money(p.resistance))))}
+function draw(){const q=$('q').value.trim().toLowerCase();
+ const rows=(data.picks||[]).filter(p=>(p.symbol+' '+p.name).toLowerCase().includes(q)&&(!mode||p.mode===mode)).sort((a,b)=>b.score-a.score);
+ $('list').replaceChildren(...(rows.length?rows.map(card):[el('p','empty','No matching signals')]))}
+const tile=(title,value,cls,note)=>el('div','tile',el('div','sub',title),el('div','big '+cls,value),el('div','sub',note));
+async function load(){try{const r=await fetch('/api/latest');if(!r.ok)throw 0;data=await r.json();
+ $('status').textContent=(data.error||(data.time?`● ${data.checked} coins · updated ${new Date(data.time*1000).toLocaleString()}`:'First scan in progress'))+(data.running?' · scanning…':'');
+ const rec=data.record;
+ $('stats').replaceChildren(rec&&rec[0]?tile('Live · 24h',sign(+rec[2].toFixed(2)),tone(rec[2]),`${rec[1].toFixed(0)}% winners · ${rec[0]} signals`):tile('Live · 24h','Waiting','','Appears after 24 hours'),
+  ...Object.entries(data.backtest||{}).map(([m,s])=>tile('Backtest · '+m,sign(s.avg),tone(s.avg),`${s.win}% winners · ${s.n} cases`)));
+ const a=data.paper;if(a)$('paper').replaceChildren(tile('Virtual balance','₹'+a.balance.toLocaleString('en-IN'),tone(a.balance-10000),`${a.trades} closed · max drawdown ${a.drawdown}%`),
+  tile('Win rate',a.win===null?'—':a.win+'%','',`Profit factor ${a.factor??'—'} · per trade ₹${a.expectancy??'—'}`),
+  ...a.open.map(t=>tile('Open · '+t.symbol,money(t.entry),'',`Stop ${money(t.stop)} · target ${money(t.target)} · ₹${t.size}`)));
+ $('new').replaceChildren(...(data.new_tokens||[]).map(t=>tile(t.network||'DEX',t.name,'',`Liquidity ${money(t.liquidity)} · 24h volume ${money(t.volume)}`)));draw()}
+ catch{$('status').textContent='Cannot reach server'}}
+$('q').oninput=draw;
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));draw()});
+$('scan').onclick=async()=>{try{await fetch('/api/scan',{method:'POST',headers:{'X-Requested-With':'watchlist'}});$('status').textContent='Scan requested (at most one per 10 minutes)'}catch{$('status').textContent='Cannot reach server'}};
+load();setInterval(load,60000);
+</script></body></html>

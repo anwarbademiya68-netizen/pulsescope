@@ -34,7 +34,9 @@ def universe():
     out = []
     for page in range(1, int(os.getenv('MAX_PAGES', '4')) + 1):
         data = coingecko('/coins/markets', {'vs_currency': 'usd', 'order': 'volume_desc', 'per_page': 250, 'page': page})
-        out += [c for c in data if c.get('current_price') and c.get('symbol', '').lower() not in SKIP]
+        out += [c for c in data if c.get('current_price') and c.get('symbol', '').lower() not in SKIP
+                and not any(w in c['name'] for w in ('Tokenized', 'xStock'))
+                and not (abs(c['current_price'] - 1) < 0.01 and abs(c.get('price_change_percentage_24h') or 0) < 0.5)]
         if len(data) < 250:
             break
         time.sleep(2)
@@ -73,7 +75,7 @@ def rule(k, i):
     if usual <= 0 or k[i][5] < float(os.getenv('MIN_2H_VOLUME', '500000')):
         return None
     move, ratio = 100 * (k[i][4] / k[i][1] - 1), k[i][5] / usual
-    mode = 'early' if -1 <= move <= 2 and ratio >= 1.5 else 'momentum' if move > 2 and ratio >= 1.3 else None
+    mode = 'early' if -1 <= move <= 2 and ratio >= 2 else 'momentum' if move > 2 and ratio >= 1.3 else None
     return (mode, move, ratio) if mode else None
 
 def backtest(k, totals):

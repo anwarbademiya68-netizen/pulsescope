@@ -9,7 +9,7 @@ if (ROOT / '.env').exists():
         if '=' in line and not line.startswith('#'):
             key, value = line.split('=', 1)
             os.environ.setdefault(key.strip(), value.strip())
-import market
+import market, engine
 
 app = Flask(__name__)
 DB = os.getenv('DB_PATH', str(ROOT / 'data' / 'crypto.db'))
@@ -27,6 +27,9 @@ def scan():
     coins = market.universe()
     trending = {c['item']['id'] for c in market.coingecko('/search/trending').get('coins', [])}
     picks, totals, cache, seen, newest = [], {}, {}, set(), 0
+    btc = market.candles('BTC')
+    if len(btc) < 100:
+        raise RuntimeError('No BTC data received')
     for c in coins:
         symbol = c['symbol'].upper()
         if len(cache) >= int(os.getenv('TOP_COINS', '150')):
@@ -43,7 +46,7 @@ def scan():
         market.backtest(k, totals)
         found = market.assess(c, k, trending)
         if found:
-            picks.append(found)
+            picks.append(engine.score(found, k, c, btc))
         time.sleep(0.1)
     if not cache:
         raise RuntimeError('No Binance data received')
@@ -60,8 +63,9 @@ def scan():
                 later = next((x[4] for x in k if x[0] == candle + 86400), None)
                 if later:
                     con.execute('UPDATE signals SET ret24=? WHERE rowid=?', (100 * (later / price - 1), rowid))
+            engine.paper(con, picks, cache, newest)
             record = con.execute('SELECT COUNT(ret24), AVG(ret24>0)*100, AVG(ret24) FROM signals').fetchone()
-            body = {'time': int(time.time()), 'checked': len(cache), 'picks': picks, 'record': record,
+            body = {'time': int(time.time()), 'checked': len(cache), 'picks': picks, 'record': record, 'paper': engine.report(con),
                     'backtest': {m: {'n': len(v), 'win': round(100 * sum(r > 0 for r in v) / len(v), 1),
                                      'avg': round(sum(v) / len(v), 2)} for m, v in totals.items()}}
             try:
