@@ -4,7 +4,7 @@ import os, time, statistics, requests
 CG = 'https://api.coingecko.com/api/v3'
 BN = 'https://data-api.binance.vision/api/v3/klines'
 GT = 'https://api.geckoterminal.com/api/v2/networks/new_pools'
-SKIP = set('usdt usdc dai fdusd tusd usde pyusd usds usd1 busd usdd usdp gusd frax eurc eurt rlusd usdg susds susde bfusd wbtc weth steth wsteth weeth wbeth cbbtc'.split())
+SKIP = set('usdt usdc dai fdusd tusd usde pyusd usds usd1 busd usdd usdp gusd frax eurc eurt rlusd usdg susds susde bfusd wbtc weth steth wsteth weeth wbeth cbbtc xusd xaut paxg'.split())
 STEP = 7200
 S = requests.Session()
 
