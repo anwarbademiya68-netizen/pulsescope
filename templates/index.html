@@ -1,1 +1,27 @@
-
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PulseScope</title>
+<style>:root{color-scheme:dark}body{background:#0b1020;color:#f2f5ff;font:15px/1.5 system-ui;max-width:900px;margin:auto;padding:14px}
+input,select,button{font:inherit;padding:10px;border-radius:8px}#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+article{background:#171e33;border:1px solid #2d3750;border-radius:14px;padding:12px;overflow-wrap:anywhere}.risk{color:#ffd08c}small{color:#acb9d1}</style>
+<h1>PulseScope</h1><p id="status">Loading…</p>
+<p><input id="q" type="search" placeholder="Search coin"> <select id="mode"><option value="">All signals</option><option value="early">Early</option><option value="momentum">Momentum</option></select> <button id="scan">Scan now</button></p>
+<div id="list"></div><h2>Do the signals work?</h2><div id="stats"></div>
+<h2>New tokens (very high risk, unverified)</h2><div id="new"></div>
+<p><small>Research only, not investment advice. “Trending” means CoinGecko search popularity. Backtest covers today’s high-volume coins only, so it flatters results.</small></p>
+<script>
+const $=id=>document.getElementById(id);let data={};
+const el=(t,text,c)=>{const e=document.createElement(t);e.textContent=text;if(c)e.className=c;return e};
+function draw(){const q=$('q').value.trim().toLowerCase();
+ const rows=(data.picks||[]).filter(p=>(p.symbol+' '+p.name).toLowerCase().includes(q)&&(!$('mode').value||p.mode===$('mode').value));
+ $('list').replaceChildren(...(rows.length?rows.map(p=>{const a=el('article','');a.append(el('b',`${p.symbol} · ${p.name} · ${p.score}/100`),
+  el('div',`${p.mode}${p.trending?' · trending':''}`),el('div',`$${p.price} | 2h ${p.move}% | volume ${p.ratio}× usual`),
+  el('div',`RSI ${p.rsi} | MACD ${p.macd}`),el('div',`7d support $${p.support} | resistance $${p.resistance}`),el('div',p.risk.join(', '),'risk'));return a}):[el('p','No matching signals')]))}
+async function load(){try{const r=await fetch('/api/latest');if(!r.ok)throw 0;data=await r.json();
+ $('status').textContent=(data.error||(data.time?`Scanned ${data.checked} coins at ${new Date(data.time*1000).toLocaleString()}`:'First scan in progress'))+(data.running?' · scanning…':'');
+ const rec=data.record;$('stats').replaceChildren(el('p',rec&&rec[0]?`Live 24h: ${rec[1].toFixed(0)}% up, average ${rec[2].toFixed(2)}% (${rec[0]} signals)`:'Live results appear after 24 hours'),
+  ...Object.entries(data.backtest||{}).map(([m,s])=>el('p',`Backtest ${m}: ${s.win}% winners, average ${s.avg}% after 24h (${s.n} cases)`)));
+ $('new').replaceChildren(...(data.new_tokens||[]).map(t=>el('p',`${t.name} (${t.network}) · liquidity $${t.liquidity.toLocaleString()} · 24h volume $${t.volume.toLocaleString()}`)));draw()}
+ catch{$('status').textContent='Cannot reach server'}}
+$('q').oninput=$('mode').onchange=draw;
+$('scan').onclick=async()=>{await fetch('/api/scan',{method:'POST',headers:{'X-Requested-With':'watchlist'}});$('status').textContent='Scan requested (at most one per 10 minutes)'};
+load();setInterval(load,60000);
+</script>
